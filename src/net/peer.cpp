@@ -2199,6 +2199,9 @@ PeerHandshakeResult connect_and_handshake(
         d.stage("tcp_connected");
         d.network_progress();
     });
+    // Bound transient socket retries during initial negotiation as well as session I/O.
+    const std::atomic<bool> handshake_cancel{false};
+    CancellableIo handshake_io(&handshake_cancel, timeout_ms);
     out = outbound_handshake(
         params,
         connected,
@@ -2287,6 +2290,9 @@ PeerHandshakeResult connect_and_handshake(
         d.stage("tcp_connected");
         d.network_progress();
     });
+    // Bound transient socket retries during initial negotiation as well as session I/O.
+    const std::atomic<bool> handshake_cancel{false};
+    CancellableIo handshake_io(&handshake_cancel, timeout_ms);
     const auto proxy_error =
         negotiate_socks5(
             connected,
