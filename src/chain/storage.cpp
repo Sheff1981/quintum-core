@@ -1456,25 +1456,11 @@ StorageError ChainstateStore::commit(
     }
 
     if (!prune_policy_.enabled) {
-        std::size_t committed_count{0U};
-    
-        {
-            DiskState old_state;
-            const auto old_error =
-                parse_state_file(
-                    state_path(),
-                    params_,
-                    old_state);
-    
-            if (old_error == StorageError::none) {
-                committed_count =
-                    old_state.index.size();
-            } else if (
-                old_error != StorageError::not_found) {
-                return old_error;
-            }
-        }
-    
+        // The previous snapshot was already parsed and checksum-verified above.
+        const std::size_t committed_count = have_previous_state
+            ? previous_state.index.size()
+            : 0U;
+
         if (committed_count >
             chain.acceptance_order_.size()) {
             return StorageError::state_mismatch;
