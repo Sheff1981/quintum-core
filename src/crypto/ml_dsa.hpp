@@ -5,6 +5,10 @@
 #include <array>
 #include <cstddef>
 #include <span>
+#ifdef QUINTUM_ENABLE_ML_DSA
+#include <oqs/oqs.h>
+#include <memory>
+#endif
 
 namespace quintum::crypto::ml_dsa65 {
 
@@ -38,7 +42,21 @@ enum class VerifyResult {
         context.size() > max_context_bytes) {
         return VerifyResult::malformed;
     }
+#ifdef QUINTUM_ENABLE_ML_DSA
+    const std::unique_ptr<OQS_SIG, decltype(&OQS_SIG_free)> backend(
+        OQS_SIG_new(OQS_SIG_alg_ml_dsa_65), &OQS_SIG_free);
+    if (!backend || backend->length_public_key != public_key_bytes ||
+        backend->length_signature != signature_bytes) {
+        return VerifyResult::backend_unavailable;
+    }
+    return OQS_SIG_verify_with_ctx_str(
+        backend.get(), message.data(), message.size(),
+        signature.data(), signature.size(), context.data(), context.size(),
+        public_key.data()) == OQS_SUCCESS
+        ? VerifyResult::valid : VerifyResult::invalid;
+#else
     return VerifyResult::backend_unavailable;
+#endif
 }
 
 } // namespace quintum::crypto::ml_dsa65
