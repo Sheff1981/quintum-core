@@ -1091,8 +1091,6 @@ BlockScanResult scan_block_file(
     const consensus::ChainParams& params)
 {
     BlockScanResult out;
-    out.blocks.reserve(count);
-
     std::error_code ec;
     const bool exists =
         std::filesystem::exists(path, ec);
@@ -1109,6 +1107,20 @@ BlockScanResult scan_block_file(
         out.error = StorageError::truncated;
         return out;
     }
+
+    // Every record requires a 12-byte envelope and a 32-byte checksum.
+    // Reject impossible counts before allocating memory from disk metadata.
+    const auto file_size = std::filesystem::file_size(path, ec);
+    if (ec) {
+        out.error = StorageError::io_error;
+        return out;
+    }
+    constexpr std::uintmax_t minimum_record_size = 12U + kChecksumSize;
+    if (count > file_size / minimum_record_size) {
+        out.error = StorageError::truncated;
+        return out;
+    }
+    out.blocks.reserve(count);
 
     std::ifstream input(path, std::ios::binary);
     if (!input) {
