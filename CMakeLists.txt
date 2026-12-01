@@ -840,3 +840,9 @@ target_link_libraries(quintum_validation_worker_tests PRIVATE quintum_core Threa
 quintum_strict_warnings(quintum_validation_worker_tests)
 quintum_test_assertions(quintum_validation_worker_tests)
 add_test(NAME validation_worker COMMAND quintum_validation_worker_tests)
+
+add_executable(quintum_ml_dsa_tests tests/ml_dsa_tests.cpp)
+target_link_libraries(quintum_ml_dsa_tests PRIVATE quintum_core)
+quintum_strict_warnings(quintum_ml_dsa_tests)
+quintum_test_assertions(quintum_ml_dsa_tests)
+add_test(NAME ml_dsa COMMAND quintum_ml_dsa_tests)
