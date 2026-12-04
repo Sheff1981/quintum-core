@@ -1,5 +1,5 @@
 #include "crypto/ml_dsa.hpp"
-#include "crypto/hybrid_transcript.hpp"
+#include "crypto/hybrid_script.hpp"
 #include <cassert>
 
 int main()
@@ -53,6 +53,31 @@ int main()
         tx[0] = 0U;
         previous[0] = 1U;
         assert(hybrid_digest(genesis, tx, 0U, previous, *classical_key, pk) != digest);
+        quintum::Transaction payment;
+        quintum::TxInput input;
+        input.previous_output.index = 0U;
+        input.previous_output.txid[0] = 1U;
+        payment.inputs.push_back(input);
+        payment.outputs.push_back({90U, {1U}});
+        const quintum::TxOutput spent{100U, make_hybrid_lock(*classical_key, pk)};
+        const auto payment_digest = hybrid_transaction_digest(genesis, payment, 0U,
+            spent, *classical_key, pk);
+        assert(payment_digest);
+        const auto payment_classical = sign_ecdsa(*payment_digest, classical_secret);
+        assert(payment_classical);
+        Signature payment_pq{};
+        assert(sign(sk, *payment_digest, payment_pq, hybrid_context));
+        payment.inputs[0].unlocking_script = make_hybrid_unlock(*payment_classical, payment_pq);
+        assert(verify_hybrid_input(genesis, payment, 0U, spent) == HybridResult::valid);
+        auto altered = payment;
+        altered.outputs[0].value++;
+        assert(verify_hybrid_input(genesis, altered, 0U, spent) != HybridResult::valid);
+        auto altered_spent = spent;
+        altered_spent.value++;
+        assert(verify_hybrid_input(genesis, payment, 0U, altered_spent) != HybridResult::valid);
+        altered = payment;
+        altered.inputs[0].unlocking_script.push_back(0U);
+        assert(verify_hybrid_input(genesis, altered, 0U, spent) == HybridResult::malformed);
         OQS_MEM_cleanse(classical_secret.data(), classical_secret.size());
     }
     OQS_MEM_cleanse(sk.data(), sk.size());
