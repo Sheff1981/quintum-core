@@ -327,6 +327,7 @@ if(QUINTUM_ENABLE_ML_DSA)
         GIT_SHALLOW FALSE
     )
     FetchContent_MakeAvailable(liboqs)
+    target_include_directories(quintum_core SYSTEM PUBLIC "${liboqs_BINARY_DIR}/include")
     target_link_libraries(quintum_core PUBLIC oqs)
     target_compile_definitions(quintum_core PUBLIC QUINTUM_ENABLE_ML_DSA=1)
 endif()
