@@ -1,4 +1,5 @@
 #include "crypto/ml_dsa.hpp"
+#include "crypto/hybrid_transcript.hpp"
 #include <cassert>
 
 int main()
@@ -14,6 +15,46 @@ int main()
     std::array<quintum::Byte, secret_key_bytes> sk{};
     assert(generate_keypair(pk, sk));
     assert(sign(sk, message, sig, context));
+    {
+        using namespace quintum::crypto;
+        PrivateKey classical_secret{};
+        classical_secret.back() = 1U;
+        const auto classical_key = derive_public_key(classical_secret);
+        assert(classical_key);
+        quintum::Hash256 genesis{}, tx{}, previous{};
+        const auto digest = hybrid_digest(genesis, tx, 0U, previous, *classical_key, pk);
+        const auto classical_sig = sign_ecdsa(digest, classical_secret);
+        assert(classical_sig);
+        constexpr std::array<quintum::Byte, 17> hybrid_context{
+            'Q','U','I','N','T','U','M','-','H','Y','B','R','I','D','-','V','1'};
+        Signature hybrid_sig{};
+        assert(sign(sk, digest, hybrid_sig, hybrid_context));
+        assert(verify_hybrid(digest, *classical_key, *classical_sig, pk, hybrid_sig)
+            == HybridResult::valid);
+        auto bad_classical = *classical_sig;
+        bad_classical.fill(0U);
+        assert(verify_hybrid(digest, *classical_key, bad_classical, pk, hybrid_sig)
+            == HybridResult::invalid_classical);
+        auto bad_pq = hybrid_sig;
+        bad_pq[0] ^= 1U;
+        assert(verify_hybrid(digest, *classical_key, *classical_sig, pk, bad_pq)
+            == HybridResult::invalid_post_quantum);
+        assert(verify_hybrid(digest, *classical_key, *classical_sig, pk, {})
+            == HybridResult::malformed);
+        genesis[0] = 1U;
+        const auto other_network = hybrid_digest(genesis, tx, 0U, previous, *classical_key, pk);
+        assert(other_network != digest);
+        assert(verify_hybrid(other_network, *classical_key, *classical_sig, pk, hybrid_sig)
+            == HybridResult::invalid_classical);
+        genesis[0] = 0U;
+        assert(hybrid_digest(genesis, tx, 1U, previous, *classical_key, pk) != digest);
+        tx[0] = 1U;
+        assert(hybrid_digest(genesis, tx, 0U, previous, *classical_key, pk) != digest);
+        tx[0] = 0U;
+        previous[0] = 1U;
+        assert(hybrid_digest(genesis, tx, 0U, previous, *classical_key, pk) != digest);
+        OQS_MEM_cleanse(classical_secret.data(), classical_secret.size());
+    }
     OQS_MEM_cleanse(sk.data(), sk.size());
     assert(verify(pk, message, sig, context) == VerifyResult::valid);
     auto changed = message;
