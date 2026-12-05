@@ -159,4 +159,99 @@ DeploymentState deployment_state(
     return state;
 }
 
+std::optional<DeploymentState> deployment_state_for_history(
+    std::uint64_t next_height,
+    const DeploymentParams& params,
+    const std::function<std::optional<std::uint32_t>(std::uint32_t)>& version_at)
+{
+    if (!valid_deployment(params) || !version_at ||
+        next_height > static_cast<std::uint64_t>(std::numeric_limits<std::uint32_t>::max()) + 1U)
+        return std::nullopt;
+
+    DeploymentState state =
+        DeploymentState::defined;
+
+    const std::uint64_t period =
+        params.period;
+
+    for (std::uint64_t period_start = 0U;
+         period_start + period <=
+             next_height;
+         period_start += period) {
+        const std::uint64_t
+            next_period_start =
+                period_start + period;
+
+        switch (state) {
+        case DeploymentState::defined:
+            if (next_period_start >=
+                params.start_height) {
+                state =
+                    DeploymentState::
+                        started;
+            }
+            break;
+
+        case DeploymentState::started: {
+            if (next_period_start >=
+                params.timeout_height) {
+                state =
+                    params.lockin_on_timeout
+                        ? DeploymentState::
+                              locked_in
+                        : DeploymentState::
+                              failed;
+                break;
+            }
+
+            std::uint32_t signals{0U};
+
+            for (std::uint64_t height =
+                     period_start;
+                 height <
+                     next_period_start;
+                 ++height) {
+                if (height >
+                    std::numeric_limits<
+                        std::uint32_t>::max()) {
+                    break;
+                }
+
+                const auto version = version_at(static_cast<std::uint32_t>(height));
+                if (!version) return std::nullopt;
+                if (versionbits_signals(*version, params.bit)) {
+                    ++signals;
+                }
+            }
+
+            if (signals >=
+                params.threshold) {
+                state =
+                    DeploymentState::
+                        locked_in;
+            }
+            break;
+        }
+
+        case DeploymentState::locked_in:
+            if (next_period_start >=
+                std::max(
+                    params.
+                        min_activation_height,
+                    params.start_height)) {
+                state =
+                    DeploymentState::
+                        active;
+            }
+            break;
+
+        case DeploymentState::active:
+        case DeploymentState::failed:
+            return state;
+        }
+    }
+
+    return state;
+}
+
 } // namespace quintum::consensus

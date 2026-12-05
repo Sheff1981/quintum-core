@@ -1091,8 +1091,6 @@ BlockScanResult scan_block_file(
     const consensus::ChainParams& params)
 {
     BlockScanResult out;
-    out.blocks.reserve(count);
-
     std::error_code ec;
     const bool exists =
         std::filesystem::exists(path, ec);
@@ -1109,6 +1107,20 @@ BlockScanResult scan_block_file(
         out.error = StorageError::truncated;
         return out;
     }
+
+    // Every record requires a 12-byte envelope and a 32-byte checksum.
+    // Reject impossible counts before allocating memory from disk metadata.
+    const auto file_size = std::filesystem::file_size(path, ec);
+    if (ec) {
+        out.error = StorageError::io_error;
+        return out;
+    }
+    constexpr std::uintmax_t minimum_record_size = 12U + kChecksumSize;
+    if (count > file_size / minimum_record_size) {
+        out.error = StorageError::truncated;
+        return out;
+    }
+    out.blocks.reserve(count);
 
     std::ifstream input(path, std::ios::binary);
     if (!input) {
@@ -1456,25 +1468,11 @@ StorageError ChainstateStore::commit(
     }
 
     if (!prune_policy_.enabled) {
-        std::size_t committed_count{0U};
-    
-        {
-            DiskState old_state;
-            const auto old_error =
-                parse_state_file(
-                    state_path(),
-                    params_,
-                    old_state);
-    
-            if (old_error == StorageError::none) {
-                committed_count =
-                    old_state.index.size();
-            } else if (
-                old_error != StorageError::not_found) {
-                return old_error;
-            }
-        }
-    
+        // The previous snapshot was already parsed and checksum-verified above.
+        const std::size_t committed_count = have_previous_state
+            ? previous_state.index.size()
+            : 0U;
+
         if (committed_count >
             chain.acceptance_order_.size()) {
             return StorageError::state_mismatch;

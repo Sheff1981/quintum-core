@@ -315,6 +315,22 @@ target_link_libraries(
 if(WIN32)
     target_link_libraries(quintum_core PUBLIC ws2_32 bcrypt advapi32)
 endif()
+option(QUINTUM_ENABLE_ML_DSA "Experimental ML-DSA-65 backend" OFF)
+if(QUINTUM_ENABLE_ML_DSA)
+    set(OQS_BUILD_ONLY_LIB ON CACHE BOOL "" FORCE)
+    set(OQS_USE_OPENSSL OFF CACHE BOOL "" FORCE)
+    set(OQS_MINIMAL_BUILD "SIG_ml_dsa_65" CACHE STRING "" FORCE)
+    FetchContent_Declare(
+        liboqs
+        GIT_REPOSITORY https://github.com/open-quantum-safe/liboqs.git
+        GIT_TAG 94b421ebb82405c843dba4e9aa521a56ee5a333d
+        GIT_SHALLOW FALSE
+    )
+    FetchContent_MakeAvailable(liboqs)
+    target_include_directories(quintum_core SYSTEM PUBLIC "${liboqs_BINARY_DIR}/include")
+    target_link_libraries(quintum_core PUBLIC oqs)
+    target_compile_definitions(quintum_core PUBLIC QUINTUM_ENABLE_ML_DSA=1)
+endif()
 quintum_strict_warnings(quintum_core)
 
 add_executable(quintumd
@@ -825,3 +841,9 @@ target_link_libraries(quintum_validation_worker_tests PRIVATE quintum_core Threa
 quintum_strict_warnings(quintum_validation_worker_tests)
 quintum_test_assertions(quintum_validation_worker_tests)
 add_test(NAME validation_worker COMMAND quintum_validation_worker_tests)
+
+add_executable(quintum_ml_dsa_tests tests/ml_dsa_tests.cpp)
+target_link_libraries(quintum_ml_dsa_tests PRIVATE quintum_core)
+quintum_strict_warnings(quintum_ml_dsa_tests)
+quintum_test_assertions(quintum_ml_dsa_tests)
+add_test(NAME ml_dsa COMMAND quintum_ml_dsa_tests)

@@ -140,12 +140,19 @@ TxStructureError validate_transaction_structure(const Transaction& tx)
         return TxStructureError::no_outputs;
     }
 
-    for (std::size_t i = 0; i < tx.inputs.size(); ++i) {
-        for (std::size_t j = i + 1U; j < tx.inputs.size(); ++j) {
-            if (tx.inputs[i].previous_output == tx.inputs[j].previous_output) {
-                return TxStructureError::duplicate_input;
-            }
-        }
+    // Deterministic O(n log n) duplicate detection, without changing input order.
+    std::vector<OutPoint> outpoints;
+    outpoints.reserve(tx.inputs.size());
+    for (const auto& input : tx.inputs) {
+        outpoints.push_back(input.previous_output);
+    }
+    std::sort(outpoints.begin(), outpoints.end(),
+        [](const OutPoint& lhs, const OutPoint& rhs) {
+            if (lhs.txid != rhs.txid) return lhs.txid < rhs.txid;
+            return lhs.index < rhs.index;
+        });
+    if (std::adjacent_find(outpoints.begin(), outpoints.end()) != outpoints.end()) {
+        return TxStructureError::duplicate_input;
     }
 
     Amount total{0};
