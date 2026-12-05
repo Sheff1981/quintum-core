@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
+#include <optional>
 
 namespace quintum {
 
@@ -40,6 +42,13 @@ struct DeploymentParams {
     std::uint32_t block_version,
     std::uint8_t bit
 ) noexcept;
+
+// Explicit branch history; missing required headers fail closed.
+[[nodiscard]] std::optional<DeploymentState> deployment_state_for_history(
+    std::uint64_t next_height,
+    const DeploymentParams& params,
+    const std::function<std::optional<std::uint32_t>(std::uint32_t)>& version_at
+);
 
 // Returns the deployment state that applies to the next block extending
 // the current active chain. State changes happen only on period boundaries.
