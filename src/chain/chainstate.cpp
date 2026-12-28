@@ -258,6 +258,24 @@ std::optional<BlockHeader> Chainstate::active_header(
     return chain_[index].header;
 }
 
+std::optional<BlockHeader> Chainstate::branch_header(
+    const Hash256& tip, std::uint32_t height) const
+{
+    const auto* cursor = find_index_entry(tip);
+    if (cursor == nullptr || cursor->failed || height > cursor->height)
+        return std::nullopt;
+
+    // Strict monotonic heights guarantee termination on valid ancestry.
+    while (cursor->height > height) {
+        const auto* parent = find_index_entry(cursor->parent);
+        if (parent == nullptr || parent->failed ||
+            parent->height + 1U != cursor->height)
+            return std::nullopt;
+        cursor = parent;
+    }
+    return cursor->header;
+}
+
 std::optional<std::uint32_t> Chainstate::active_height(
     const Hash256& hash) const
 {
