@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/types.hpp"
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -48,6 +49,13 @@ struct DeploymentParams {
     std::uint64_t next_height,
     const DeploymentParams& params,
     const std::function<std::optional<std::uint32_t>(std::uint32_t)>& version_at
+);
+
+// State for the block after a known candidate tip, even on a side branch.
+// Missing/failed ancestry returns nullopt rather than using active-chain data.
+[[nodiscard]] std::optional<DeploymentState> deployment_state_for_tip(
+    const Chainstate& chain, const Hash256& tip,
+    const DeploymentParams& params
 );
 
 // Returns the deployment state that applies to the next block extending
