@@ -280,7 +280,9 @@ std::optional<std::vector<std::uint32_t>> Chainstate::branch_versions(
     const Hash256& tip) const
 {
     const auto* cursor = find_index_entry(tip);
-    if (cursor == nullptr || cursor->failed)
+    if (cursor == nullptr || cursor->failed ||
+        static_cast<std::uint64_t>(cursor->height) + 1U >
+            static_cast<std::uint64_t>(block_index_.size()))
         return std::nullopt;
 
     std::vector<std::uint32_t> versions(
