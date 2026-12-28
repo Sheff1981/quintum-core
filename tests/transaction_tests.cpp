@@ -83,6 +83,29 @@ void test_structure_validation()
     );
 }
 
+void test_large_input_set_and_nonadjacent_duplicate()
+{
+    auto tx = make_reference_transaction();
+    const auto input = tx.inputs.front();
+    tx.inputs.clear();
+    for (std::uint32_t i = 0U; i < 10'000U; ++i) {
+        auto distinct = input;
+        distinct.previous_output.index = 10'000U - i;
+        tx.inputs.push_back(distinct);
+    }
+    assert(quintum::validate_transaction_structure(tx) ==
+        quintum::TxStructureError::none);
+    assert(tx.inputs.front().previous_output.index == 10'000U);
+    assert(tx.inputs.back().previous_output.index == 1U);
+
+    auto duplicate = tx.inputs.front();
+    duplicate.sequence = 0U;
+    duplicate.unlocking_script = {0x52U};
+    tx.inputs.push_back(duplicate);
+    assert(quintum::validate_transaction_structure(tx) ==
+        quintum::TxStructureError::duplicate_input);
+}
+
 void test_coinbase_shape()
 {
     quintum::Transaction tx;
@@ -99,6 +122,7 @@ int main()
 {
     test_reference_serialization_and_txid();
     test_structure_validation();
+    test_large_input_set_and_nonadjacent_duplicate();
     test_coinbase_shape();
     return 0;
 }

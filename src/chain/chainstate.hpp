@@ -130,6 +130,16 @@ public:
     [[nodiscard]] std::optional<BlockHeader> active_header(
         std::uint32_t height
     ) const;
+    // Header at height on the ancestry of a known candidate tip.
+    // Includes non-active branches; fails closed on missing or invalid ancestors.
+    [[nodiscard]] std::optional<BlockHeader> branch_header(
+        const Hash256& tip, std::uint32_t height
+    ) const;
+    // Returns versions in genesis-to-tip order for a complete, valid
+    // ancestry in the block index. Side branches are supported.
+    [[nodiscard]] std::optional<std::vector<std::uint32_t>> branch_versions(
+        const Hash256& tip
+    ) const;
     [[nodiscard]] std::optional<std::uint32_t> active_height(
         const Hash256& hash
     ) const;

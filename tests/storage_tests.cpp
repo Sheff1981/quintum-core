@@ -464,6 +464,31 @@ void test_truncated_committed_block_is_rejected()
 }
 
 
+void test_archive_too_small_for_committed_count()
+{
+    const auto params = storage_regtest_params();
+    const auto directory =
+        fresh_directory("quintum-storage-impossible-count");
+    quintum::PersistentChainstate node{params, directory};
+    quintum::Hash256 zero{};
+    const auto genesis = make_block(zero, 0U, 0xd0U);
+    assert(node.connect_block(genesis).ok());
+    const auto next = make_block(
+        quintum::block_hash(genesis.header), 1U, 0xd1U);
+    assert(node.connect_block(next).ok());
+
+    std::error_code ec;
+    std::filesystem::resize_file(node.store().blocks_path(), 44U, ec);
+    assert(!ec);
+
+    quintum::PersistentChainstate restarted{params, directory};
+    assert(restarted.load() == quintum::StorageError::truncated);
+    assert(!restarted.chain().height());
+    assert(std::filesystem::file_size(node.store().blocks_path()) == 44U);
+
+    std::filesystem::remove_all(directory, ec);
+}
+
 void test_physical_prune_restart_and_continue()
 {
     const auto params = storage_regtest_params();
@@ -907,6 +932,7 @@ int main()
     test_uncommitted_block_tail_is_ignored();
     test_corruption_and_wrong_network_are_rejected();
     test_truncated_committed_block_is_rejected();
+    test_archive_too_small_for_committed_count();
     test_prune_policy_boundary();
     test_physical_prune_restart_and_continue();
     test_spend_utxo_from_pruned_block_after_restart();

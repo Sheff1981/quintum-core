@@ -258,6 +258,54 @@ std::optional<BlockHeader> Chainstate::active_header(
     return chain_[index].header;
 }
 
+std::optional<BlockHeader> Chainstate::branch_header(
+    const Hash256& tip, std::uint32_t height) const
+{
+    const auto* cursor = find_index_entry(tip);
+    if (cursor == nullptr || cursor->failed || height > cursor->height)
+        return std::nullopt;
+
+    // Strict monotonic heights guarantee termination on valid ancestry.
+    while (cursor->height > height) {
+        const auto* parent = find_index_entry(cursor->parent);
+        if (parent == nullptr || parent->failed ||
+            parent->height + 1U != cursor->height)
+            return std::nullopt;
+        cursor = parent;
+    }
+    return cursor->header;
+}
+
+std::optional<std::vector<std::uint32_t>> Chainstate::branch_versions(
+    const Hash256& tip) const
+{
+    const auto* cursor = find_index_entry(tip);
+    if (cursor == nullptr || cursor->failed ||
+        static_cast<std::uint64_t>(cursor->height) + 1U >
+            static_cast<std::uint64_t>(block_index_.size()))
+        return std::nullopt;
+
+    std::vector<std::uint32_t> versions(
+        static_cast<std::size_t>(cursor->height) + 1U);
+    for (;;) {
+        if (cursor->failed)
+            return std::nullopt;
+        versions[cursor->height] = cursor->header.version;
+        if (cursor->height == 0U) {
+            if (cursor->hash != params_.genesis.hash &&
+                params_.genesis.enforce)
+                return std::nullopt;
+            break;
+        }
+        const auto* parent = find_index_entry(cursor->parent);
+        if (parent == nullptr || parent->failed ||
+            parent->height + 1U != cursor->height)
+            return std::nullopt;
+        cursor = parent;
+    }
+    return versions;
+}
+
 std::optional<std::uint32_t> Chainstate::active_height(
     const Hash256& hash) const
 {
