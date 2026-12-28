@@ -159,6 +159,22 @@ DeploymentState deployment_state(
     return state;
 }
 
+std::optional<DeploymentState> deployment_state_for_tip(
+    const Chainstate& chain, const Hash256& tip,
+    const DeploymentParams& params)
+{
+    const auto versions = chain.branch_versions(tip);
+    if (!versions)
+        return std::nullopt;
+    return deployment_state_for_history(
+        versions->size(), params,
+        [&versions](std::uint32_t height) -> std::optional<std::uint32_t> {
+            if (height >= versions->size())
+                return std::nullopt;
+            return (*versions)[height];
+        });
+}
+
 std::optional<DeploymentState> deployment_state_for_history(
     std::uint64_t next_height,
     const DeploymentParams& params,
